@@ -1,4 +1,4 @@
-import os
+import argparse
 import pickle
 import random
 import sys
@@ -6,16 +6,15 @@ import sys
 import neat
 import pygame
 
-from flappy.pipe import Pipe
+from flappy import ASSETS_DIR, CONFIG_PATH, MODEL_PATH
 from flappy.ai_bird import AIBird
 from flappy.neat_view import NetworkView, draw_chart, BG, LINE, TEXT, DIM, HIGH
+from flappy.pipe import Pipe
 
-CONFIG_PATH = "config/config-feedforward.txt"
-BEST_PATH = "models/best_genome.pkl"      
-MAX_GENERATIONS = 100             
-SCORE_LIMIT = 50                   
-SPEEDS = (1, 5, 20)               
-PANEL_WIDTH = 440                  
+MAX_GENERATIONS = 100
+SCORE_LIMIT = 50
+SPEEDS = (1, 5, 20)
+PANEL_WIDTH = 440
 INPUT_LABELS = ("height", "speed", "pipe dx", "gap dy")
 
 
@@ -24,9 +23,11 @@ class Solved(Exception):
 
 
 class AIGame:
-    def __init__(self, population=None):
+    def __init__(self, population=None, render=True, max_generations=MAX_GENERATIONS):
         pygame.init()
 
+        self.render = render
+        self.max_generations = max_generations
         self.clock = pygame.time.Clock()
         self.fps = 60
 
@@ -36,32 +37,44 @@ class AIGame:
         self.screen_height = int(self.monitor_height * 0.8)
         self.panel_width = PANEL_WIDTH
 
-        self.screen = pygame.display.set_mode(
-            (self.screen_width + self.panel_width, self.screen_height), pygame.SCALED
-        )
-        self.game_surface = pygame.Surface((self.screen_width, self.screen_height))
-        pygame.display.set_caption("My Flappy Birds - NEAT AI")
+        if self.render:
+            self.screen = pygame.display.set_mode(
+                (self.screen_width + self.panel_width, self.screen_height), pygame.SCALED
+            )
+            self.game_surface = pygame.Surface((self.screen_width, self.screen_height))
+            pygame.display.set_caption("My Flappy Birds - NEAT AI")
 
-        self.font = pygame.font.SysFont('Bauhaus 93', 60)
-        self.color = (255, 255, 255)
-        self.title_font = pygame.font.Font(None, 30)
-        self.panel_font = pygame.font.Font(None, 24)
-        self.small_font = pygame.font.Font(None, 20)
+            self.font = pygame.font.SysFont('Bauhaus 93', 60)
+            self.color = (255, 255, 255)
+            self.title_font = pygame.font.Font(None, 30)
+            self.panel_font = pygame.font.Font(None, 24)
+            self.small_font = pygame.font.Font(None, 20)
+
+            self.background_img = pygame.image.load(str(ASSETS_DIR / "bg.png")).convert()
+            self.background_img = pygame.transform.scale(self.background_img, (self.screen_width, self.screen_height))
+            self.ground_img = pygame.image.load(str(ASSETS_DIR / "ground.png"))
+            self.ground_img = pygame.transform.scale(
+                self.ground_img, (int(self.screen_width + self.screen_width * 0.04), int(self.screen_height * 0.1))
+            )
+        else:
+            self.screen = None
+            self.game_surface = None
+            self.font = None
+            self.color = None
+            self.title_font = None
+            self.panel_font = None
+            self.small_font = None
+            self.background_img = None
+            self.ground_img = None
+
+        self.ground_border = self.screen_height * 0.91
 
         self.ground_scroll = 0
         self.scroll_speed = 4
         self.pipe_gap = 150
-        self.pipe_frequency = 1500  
+        self.pipe_frequency = 1500
         self.pipe_frames = int(self.pipe_frequency / 1000 * self.fps)
         self.score = 0
-
-        self.background_img = pygame.image.load("./assets/bg.png").convert()
-        self.background_img = pygame.transform.scale(self.background_img, (self.screen_width, self.screen_height))
-        self.ground_img = pygame.image.load("./assets/ground.png")
-        self.ground_img = pygame.transform.scale(
-            self.ground_img, (int(self.screen_width + self.screen_width * 0.04), int(self.screen_height * 0.1))
-        )
-        self.ground_border = self.screen_height * 0.91
 
         self.population = population
         self.config = None
@@ -78,9 +91,13 @@ class AIGame:
         self.next_pair = None
         self.followed = None
 
-        px = self.screen_width
-        self.view = NetworkView((px + 12, 44, self.panel_width - 24, 330), INPUT_LABELS)
-        self.gauge_rect = (px + 100, 392, self.panel_width - 200, 20)
+        if self.render:
+            px = self.screen_width
+            self.view = NetworkView((px + 12, 44, self.panel_width - 24, 330), INPUT_LABELS)
+            self.gauge_rect = (px + 100, 392, self.panel_width - 200, 20)
+        else:
+            self.view = None
+            self.gauge_rect = None
 
     def start_round(self, genomes, config):
         self.config = config
@@ -110,7 +127,7 @@ class AIGame:
             gap_center = (top_pipe.rect.bottom + bottom_pipe.rect.top) / 2
             gap_dy = (gap_center - bird.rect.centery) / (self.screen_height / 2)
             dx = (bottom_pipe.rect.right - bird.rect.left) / self.screen_width
-        return [bird.rect.centery / self.screen_height, bird.velocity / 10, dx,gap_dy, ]
+        return [bird.rect.centery / self.screen_height, bird.velocity / 10, dx, gap_dy]
 
     def step(self):
         self.pipe_timer += 1
@@ -123,17 +140,14 @@ class AIGame:
             self.pairs.append([bottom_pipe, top_pipe, False])
             self.pipe_timer = 0
 
-        # scroll the ground
         self.ground_scroll -= self.scroll_speed
         if abs(self.ground_scroll) > self.screen_width * 0.04:
             self.ground_scroll = 0
 
-        # the next pipe = the first one the birds have not passed yet 
         self.pairs = [p for p in self.pairs if p[0].alive()]
         bird_left = self.birds.sprites()[0].rect.left
         self.next_pair = next((p for p in self.pairs if p[0].rect.right >= bird_left), None)
 
-        # every bird looks, thinks, and maybe flaps
         for bird in self.birds.sprites():
             bird.output = bird.net.activate(self.get_inputs(bird))[0]
             if bird.output > 0.5:
@@ -143,7 +157,6 @@ class AIGame:
         self.birds.update()
         self.pipes.update()
 
-        # reward for passing a pipe 
         for pair in self.pairs:
             if not pair[2] and bird_left > pair[0].rect.right:
                 pair[2] = True
@@ -160,21 +173,22 @@ class AIGame:
     def run_round(self, score_limit=None):
         """Returns True if the score limit was reached, False if all birds died."""
         while len(self.birds) > 0:
-            for event in pygame.event.get():
-                if event.type == pygame.QUIT:
-                    pygame.quit()
-                    sys.exit()
-                if event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_ESCAPE:
+            if self.render:
+                for event in pygame.event.get():
+                    if event.type == pygame.QUIT:
                         pygame.quit()
                         sys.exit()
-                    if event.key == pygame.K_F11:
-                        pygame.display.toggle_fullscreen()
-                    if event.key == pygame.K_SPACE:
-                        self.speed_index = (self.speed_index + 1) % len(SPEEDS)
-                    if event.key == pygame.K_n:
-                        for bird in self.birds.sprites():
-                            bird.kill()
+                    if event.type == pygame.KEYDOWN:
+                        if event.key == pygame.K_ESCAPE:
+                            pygame.quit()
+                            sys.exit()
+                        if event.key == pygame.K_F11:
+                            pygame.display.toggle_fullscreen()
+                        if event.key == pygame.K_SPACE:
+                            self.speed_index = (self.speed_index + 1) % len(SPEEDS)
+                        if event.key == pygame.K_n:
+                            for bird in self.birds.sprites():
+                                bird.kill()
 
             for _ in range(SPEEDS[self.speed_index]):
                 if len(self.birds) == 0:
@@ -183,9 +197,10 @@ class AIGame:
                 if score_limit and self.score >= score_limit:
                     return True
 
-            self.draw()
-            pygame.display.flip()
-            self.clock.tick(self.fps)
+            if self.render:
+                self.draw()
+                pygame.display.flip()
+                self.clock.tick(self.fps)
         return False
 
     def eval_genomes(self, genomes, config):
@@ -202,7 +217,8 @@ class AIGame:
         if champion.fitness > self.best_fitness or self.best_genome is None:
             self.best_fitness = champion.fitness
             self.best_genome = champion
-            with open(BEST_PATH, "wb") as f:
+            MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+            with open(MODEL_PATH, "wb") as f:
                 pickle.dump(champion, f)
 
         if solved:
@@ -214,7 +230,6 @@ class AIGame:
         while True:
             self.start_round([genome], config)
             self.run_round()
-
 
     def draw_text(self, surface, text, font, text_color, x, y):
         img = font.render(text, True, text_color)
@@ -261,7 +276,7 @@ class AIGame:
         if self.mode == "train":
             species = len(self.population.species.species) if self.population else 0
             rows = [
-                ("Generation", f"{self.generation} / {MAX_GENERATIONS}"),
+                ("Generation", f"{self.generation} / {self.max_generations}"),
                 ("Alive", f"{alive} / {self.total}"),
                 ("Score", f"{self.score} / {SCORE_LIMIT}   (best {self.best_score})"),
                 ("Best fitness", f"{self.best_fitness:.1f}"),
@@ -291,31 +306,45 @@ class AIGame:
 
 def load_config():
     return neat.Config(neat.DefaultGenome, neat.DefaultReproduction,
-                       neat.DefaultSpeciesSet, neat.DefaultStagnation, CONFIG_PATH)
+                       neat.DefaultSpeciesSet, neat.DefaultStagnation, str(CONFIG_PATH))
 
 
-def train():
+def train(max_generations=MAX_GENERATIONS, render=False):
     config = load_config()
     population = neat.Population(config)
     population.add_reporter(neat.StdOutReporter(True))
-    game = AIGame(population)
+    game = AIGame(population, render=render, max_generations=max_generations)
 
     try:
-        population.run(game.eval_genomes, MAX_GENERATIONS)
+        population.run(game.eval_genomes, max_generations)
     except Solved:
         print(f"\nSolved in generation {game.generation}: a bird passed {SCORE_LIMIT} pipes.")
-    print(f"Best bird saved to {BEST_PATH}  (watch it again with: python ai_flappy.py --play)")
+    print(f"Best bird saved to {MODEL_PATH}  (watch it again with: python ai.py --play)")
 
-    game.play(game.best_genome, config)    
+    if render and game.best_genome is not None:
+        game.play(game.best_genome, config)
+
 
 def watch():
-    with open(BEST_PATH, "rb") as f:
+    with open(MODEL_PATH, "rb") as f:
         genome = pickle.load(f)
     AIGame().play(genome, load_config())
 
 
-if __name__ == "__main__":
-    if "--play" in sys.argv:
+def main():
+    parser = argparse.ArgumentParser(description="Train or replay a NEAT Flappy Bird agent.")
+    parser.add_argument("--play", action="store_true", help="replay the saved champion")
+    parser.add_argument("--generations", type=int, default=MAX_GENERATIONS,
+                        help=f"number of generations to train (default: {MAX_GENERATIONS})")
+    parser.add_argument("--render", action="store_true",
+                        help="show training live (otherwise train headless)")
+    args = parser.parse_args()
+
+    if args.play:
         watch()
     else:
-        train()
+        train(args.generations, args.render)
+
+
+if __name__ == "__main__":
+    main()

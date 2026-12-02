@@ -1,4 +1,4 @@
-# NEAT settings for the Flappy Bird AI  (read by ai_flappy.py)
+# NEAT settings for the Flappy Bird AI  (read by ai.py)
 # Only the lines marked  <-- are worth tweaking; the rest are standard NEAT defaults.
 
 [NEAT]

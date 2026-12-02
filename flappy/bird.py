@@ -1,4 +1,6 @@
-import pygame 
+import pygame
+
+from flappy import ASSETS_DIR
 
 class Bird(pygame.sprite.Sprite):
     def __init__(self, x, y, ground_border, flying, game_over):
@@ -14,7 +16,7 @@ class Bird(pygame.sprite.Sprite):
 
         for num in range(1, 4):
             img  = pygame.image.load(
-                f"./assets/bird{num}.png"
+                str(ASSETS_DIR / f"bird{num}.png")
             )
 
             self.images.append(img)

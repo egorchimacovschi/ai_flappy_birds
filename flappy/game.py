@@ -6,6 +6,7 @@ import flappy.pipe as pipe
 import flappy.button as button
 from flappy.pipe import pipe_group
 from flappy.bird import bird_group
+from flappy import ASSETS_DIR
 
 
 
@@ -17,8 +18,6 @@ class Game:
         self.clock = pygame.time.Clock()
         self.fps = 60
         self.running = True
-
-        self.display_size = pygame.display.Info()
 
         self.monitor_width = 864
         self.monitor_height = 936
@@ -47,14 +46,14 @@ class Game:
         self.pass_pipe = False
 
         self.background_img = pygame.image.load(
-            "./assets/bg.png"
+            str(ASSETS_DIR / "bg.png")
         ).convert()
         self.background_img = pygame.transform.scale(self.background_img, (self.screen_width, self.screen_height))
         self.ground_img = pygame.image.load(
-            "./assets/ground.png"
+            str(ASSETS_DIR / "ground.png")
         )
         self.button_img = pygame.image.load(
-            "./assets/restart.png"
+            str(ASSETS_DIR / "restart.png")
         )
 
         self.ground_img = pygame.transform.scale(self.ground_img, (self.screen_width + self.screen_width * 0.04, self.screen_height * 0.1))
@@ -132,7 +131,6 @@ class Game:
 
             self.draw_text(str(self.score), self.font, self.color, int(self.screen_width / 2), 20)
 
-            #look for collision
             #look for collision
             if pygame.sprite.groupcollide(bird_group, pipe_group, False, False) or self.flappy.rect.top < 0:
                 self.game_over = True
