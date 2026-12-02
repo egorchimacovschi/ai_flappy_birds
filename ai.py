@@ -6,12 +6,12 @@ import sys
 import neat
 import pygame
 
-from scripts.pipe import Pipe
-from scripts.ai_bird import AIBird
-from scripts.neat_view import NetworkView, draw_chart, BG, LINE, TEXT, DIM, HIGH
+from flappy.pipe import Pipe
+from flappy.ai_bird import AIBird
+from flappy.neat_view import NetworkView, draw_chart, BG, LINE, TEXT, DIM, HIGH
 
-CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config-feedforward.txt")
-BEST_PATH = "best_genome.pkl"      
+CONFIG_PATH = "config/config-feedforward.txt"
+BEST_PATH = "models/best_genome.pkl"      
 MAX_GENERATIONS = 100             
 SCORE_LIMIT = 50                   
 SPEEDS = (1, 5, 20)               
@@ -55,9 +55,9 @@ class AIGame:
         self.pipe_frames = int(self.pipe_frequency / 1000 * self.fps)
         self.score = 0
 
-        self.background_img = pygame.image.load("./data/img/bg.png").convert()
+        self.background_img = pygame.image.load("./assets/bg.png").convert()
         self.background_img = pygame.transform.scale(self.background_img, (self.screen_width, self.screen_height))
-        self.ground_img = pygame.image.load("./data/img/ground.png")
+        self.ground_img = pygame.image.load("./assets/ground.png")
         self.ground_img = pygame.transform.scale(
             self.ground_img, (int(self.screen_width + self.screen_width * 0.04), int(self.screen_height * 0.1))
         )

@@ -14,7 +14,7 @@ class Bird(pygame.sprite.Sprite):
 
         for num in range(1, 4):
             img  = pygame.image.load(
-                f"./data/img/bird{num}.png"
+                f"./assets/bird{num}.png"
             )
 
             self.images.append(img)

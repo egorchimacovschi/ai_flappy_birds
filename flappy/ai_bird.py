@@ -1,5 +1,5 @@
 import pygame
-from scripts.bird import Bird
+from flappy.bird import Bird
 
 class AIBird(Bird):
     def __init__(self, x, y, ground_border, genome, net):

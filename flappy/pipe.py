@@ -3,7 +3,7 @@ import pygame
 class Pipe(pygame.sprite.Sprite):
     def __init__(self, x, y, position, pipe_gap, scroll_speed):
         pygame.sprite.Sprite.__init__(self)
-        self.image = pygame.image.load('./data/img/pipe.png')
+        self.image = pygame.image.load('./assets/pipe.png')
         self.rect = self.image.get_rect()
         self.pipe_gap = pipe_gap
         self.scroll_speed = scroll_speed

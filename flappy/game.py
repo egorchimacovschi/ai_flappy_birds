@@ -1,11 +1,11 @@
 import pygame
 import sys
 import random
-import scripts.bird as entity
-import scripts.pipe as pipe
-import scripts.button as button
-from scripts.pipe import pipe_group
-from scripts.bird import bird_group
+import flappy.bird as entity
+import flappy.pipe as pipe
+import flappy.button as button
+from flappy.pipe import pipe_group
+from flappy.bird import bird_group
 
 
 
@@ -47,14 +47,14 @@ class Game:
         self.pass_pipe = False
 
         self.background_img = pygame.image.load(
-            "./data/img/bg.png"
+            "./assets/bg.png"
         ).convert()
         self.background_img = pygame.transform.scale(self.background_img, (self.screen_width, self.screen_height))
         self.ground_img = pygame.image.load(
-            "./data/img/ground.png"
+            "./assets/ground.png"
         )
         self.button_img = pygame.image.load(
-            "./data/img/restart.png"
+            "./assets/restart.png"
         )
 
         self.ground_img = pygame.transform.scale(self.ground_img, (self.screen_width + self.screen_width * 0.04, self.screen_height * 0.1))
@@ -183,4 +183,5 @@ class Game:
             self.clock.tick(self.fps)
 
 
-Game().run()
+if __name__ == "__main__":
+    Game().run()
